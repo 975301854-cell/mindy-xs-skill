@@ -25,7 +25,8 @@ DEPENDENCY = (
 NEGATIVE = re.compile(r"不要|无需|无须|不必|不得|禁止|严禁|切勿|勿|避免|不能|不可|不(?:用|参|依|照|按|见|沿|画|放|加|做|绘|出现|使用|需要|复制|保留)|取消|去掉")
 COLOR = (r"#[\da-fA-F]{6}|#[\da-fA-F]{3}(?![\da-fA-F])|[Rr][Gg][Bb]\("
          r"|(?<!留)(?<!空)[黑白灰蓝紫橙红黄绿青棕褐粉赭金](?:底|色|字|线|[，。、；])|深[蓝绿紫红灰]|浅[蓝灰绿紫]|墨灰|靛蓝|青绿|黑白")
-FIGURE = r"原图|原件|示意图?|插图|插画|图表|曲线图|折线图|柱状图|热图|森林图|电路图|剖面图|截面图|区间图|平面图|分割图|轮廓图|图内配色"
+CHART = r"图表|统计图|曲线图|折线图|[柱条][形状]图|热[力度]?图|森林图|散点图|点图|饼[状形]?图|环[状形]?图|雷达图|哑铃图|斜率图|堆积图|色标"
+FIGURE = CHART + r"|原图|原件|示意图?|插图|插画|电路图|剖面图|截面图|区间图|平面图|分割图|轮廓图|图内配色"
 FIG_STYLE = r"(?:图内|图中|插图|图表|示意图|原图|图形|图像|表内)(?:配色|色彩|用色|颜色)"
 FONT_SIZE = r"\d+(?:\.\d+)?(?:pt|px|磅|号字)"
 ART = r"插画|插图|场景|情景|人物|风景|配图"
@@ -88,12 +89,30 @@ def portable_notes(page, body, has_figure, warnings):
         warnings.append(f"{page} 说明插画可能大于实证图，请核对原图可读性")
 
 
+def review_props(raw, label, warnings):
+    """只提示可能充当装饰的物件，不判定科研相关性。既定上屏引文不作绘图命令。"""
+    body = re.sub(r"「[^」]*」|“[^”]*”", "", raw)
+    body = re.sub(r"[^\S\n]+", "", body)
+    objects = r"笔记本电脑|台式电脑|电脑机箱|交换机|服务器机柜|芯片书|电路板|书页装订|科技光效|立体芯片|办公大厅|会议大厅|奖杯|水晶球|发光地球|装饰性?图标"
+    hits = []
+    for clause in re.split(r"[，,。；;！!\n]", body):
+        for m in re.finditer(objects, clause):
+            prefix = clause[:m.start()]
+            if NEGATIVE.search(prefix) or re.search(r"不[得许描需]|无关|移除|禁止|删[掉去除]|不显示|不出现|不要有|排除|拒绝", prefix):
+                continue
+            if m.group() not in hits:
+                hits.append(m.group())
+    if hits:
+        warnings.append(f"{label} 请核对「{'、'.join(hits)}」是否为研究对象或用于判读。仅用于暗示学科、软件或场景时，请移除并重选证据。")
+
+
 def inspect_page(number, raw, errors, warnings, portable):
     page = f"P{number:02d}"
     body = re.sub(r"[^\S\n]+", "", raw.strip())
     if not body:
         errors.append(f"{page} 提示词为空")
         return
+    review_props(raw, page, warnings)
     if PATH.search(raw):
         errors.append(f"{page} 含本机路径")
     dependency = positive(DEPENDENCY, body)
@@ -118,12 +137,16 @@ def inspect_page(number, raw, errors, warnings, portable):
         if not re.search(pattern, source):
             errors.append(f"{page} 未找到{label}")
 
-    text_only = re.search(r"纯文字|纯文本|文字页|本页无图|不含图(?!注)|图内配色[：:]?(?:不适用|无图|无需|无[，。；\n])", body)
+    text_only = re.search(r"纯文字|纯文本|文字页|本页无(?:科研|配|插|数据)?图|不含图(?!注)|图内配色[：:]?(?:不适用|无图|无需|无[，。；\n])", body)
     has_figure = not text_only and positive(FIGURE, body)
     if has_figure:
         colors = "".join(part for part in style if re.match(FIG_STYLE, part))
         preserved = r"原色|不改色|保留原|保持原|沿用原|原样保留|原有色|原始色"
-        if not (re.search(COLOR + "|" + preserved, colors) or re.search(r"保留原图(?:颜色|配色)", body)
+        # 仅摄影画面可使用自然色描述，母版与统计图仍需独立指定配色。
+        photo = positive(r"摄影|纪实照|真人照片|实拍照片", body)
+        chart = positive(CHART, body)
+        photo_colors = photo and not chart and positive(r"自然色|真实肤色|自然肤色|忠实物色|真实物色", colors)
+        if not (photo_colors or re.search(COLOR + "|" + preserved, colors) or re.search(r"保留原图(?:颜色|配色)", body)
                 or re.search(r"(?:图中|图内|原图|插图|曲线|图例|示意图)[^。\n]{0,20}(?:" + COLOR + "|" + preserved + ")", body)):
             errors.append(f"{page} 未找到图内用色或原色保留说明")
     if not text_only and positive(r"原图|原件|原始(?:表格|面板)", body) and not re.search(r"等比|保真|原样|无损|不重[绘画]|完整保留|完全留白|保留净空", body):
@@ -142,7 +165,7 @@ def check_split(number, notes, body, errors, warnings):
         errors.append(f"{page} 将制作交接语误列为上屏文字，请改成真实出处或内容")
     if "原件排版" in body:
         errors.append(f"{page} 原件排版说明须移至绘图块之前")
-    if not positive(r"绘图功能|绘图工具|整页生图|Slidify", body) or not re.search(r"完整一页|整页|一页完整|完整页面|整张幻灯片", body):
+    if not positive(r"绘图功能|绘图工具|整页生图|Slidify|(?i:imagegen)", body) or not re.search(r"完整一页|整页|一页完整|完整页面|整张幻灯片", body):
         warnings.append(f"{page} 请写明使用绘图功能整页生成，包含文字与新增图表。")
     if not notes:
         return
@@ -242,11 +265,23 @@ def main():
     selection.add_argument("--pages", help="局部试稿的准确页序，例 2,12，整稿用 --expect")
     parser.add_argument("--portable", action="store_true", help="增加跨工具使用时的页眉、字级、定位和主次提醒")
     parser.add_argument("--require", action="append", default=[], metavar="P03=原话", help="核对用户指定的可见文字，可重复指定")
+    parser.add_argument("--raw", action="store_true", help="只复核一条准备交付的纯文本绘图指令中是否有可能无关的道具，不执行逐页 Markdown 检查")
     args = parser.parse_args()
+    if args.raw and (args.pages is not None or args.expect is not None or args.require or args.portable):
+        parser.error("--raw 是单条纯文本复核，不能与逐页稿参数并用")
     if args.expect is not None and args.expect < 1:
         parser.error("--expect 必须是正整数")
     try:
         markdown = args.file.read_text(encoding="utf-8-sig")
+        if args.raw:
+            if not markdown.strip():
+                raise ValueError("绘图指令为空")
+            warnings = []
+            review_props(markdown, args.file.name, warnings)
+            for message in warnings:
+                print(f"提醒  {message}", file=sys.stderr)
+            print(f"仅复核单条绘图指令中的道具用语，{len(warnings)} 项提醒。仍需逐条核对资料与提示词。")
+            return 0
         selected = None
         if args.pages is not None:
             if not re.fullmatch(r"[0-9]{1,4}(?:,[0-9]{1,4})*", args.pages):
@@ -263,7 +298,7 @@ def main():
         print(f"错误  {message}", file=sys.stderr)
     for message in warnings:
         print(f"提醒  {message}", file=sys.stderr)
-    print(f"文本检查共 {count} 页，{len(errors)} 项错误，{len(warnings)} 项提醒。仍需人工核对事实和视觉效果。")
+    print(f"文本检查共 {count} 页，{len(errors)} 项错误，{len(warnings)} 项提醒。仍需人工核对事实和版式描述。")
     return int(bool(errors))
 
 

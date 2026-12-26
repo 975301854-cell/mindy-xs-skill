@@ -1,4 +1,4 @@
 interface:
-  display_name: "Mindy-xs-skill"
-  short_description: "ImageGen 逐页生成科研 PPT 视觉稿，确认后转可编辑"
-  default_prompt: "用 $mindy-xs-skill 制作科研 PPT。先用 ImageGen 生成完整的每一页，保真置入原件，把视觉稿给我确认效果。确认后另存可编辑 PPTX，可用代码还原原生文字、表格和数据图表，新增或补绘的科研插图继续用 ImageGen。"
+  display_name: "Mindy-xs-skill｜提示词版"
+  short_description: "将论文、项目或答辩材料整理成可独立复制的中文科研 PPT 逐页绘图提示词"
+  default_prompt: "用 $mindy-xs-skill 根据我的资料写科研 PPT 逐页提示词，包含准确文案、版式、图源与配图细节，写完即止。"

@@ -1,9 +1,17 @@
-# Mindy-xs-skill
+# Mindy-xs-skill · 科研 PPT 提示词版
 
-用论文、项目材料或答辩素材制作中文科研 PPT 的 Codex 技能。支持按页提示词、整页视觉稿和可编辑幻灯片。实测图表保留论文原件。
+上传论文、项目申请书或答辩材料，获得按页编写的中文绘图提示词。每页都给出上屏文案、版式、字号、图文位置和科研配图细节，可以单独复制使用。**本版写完提示词就结束，不调用绘图工具，也不导出 PPT。**
 
-## 使用方法
+## 如何使用
 
-把整个技能目录安装到 Codex 的技能目录（如 `~/.codex/skills/mindy-xs-skill`）。在 Codex 中附上材料并调用 `$mindy-xs-skill`，说明页数、配色和配图要求。
+1. [下载仓库 ZIP](https://github.com/975301854-cell/mindy-xs-skill/archive/refs/heads/main.zip)，解压后将包含 `SKILL.md` 的目录命名为 `mindy-xs-skill`。使用 Codex 时放入 `~/.codex/skills/`。更新时用整个新目录替换旧目录，避免残留旧文件。
+2. 开启新对话，上传材料，说明需要的页数、配色和图源。没有指定的选项会在写稿前确认。
+3. 可以直接这样说
 
-入口见 [SKILL.md](SKILL.md)。[references](references/) 收录版式规则与示例，[scripts](scripts/) 提供可选的检查工具。
+> 用 $mindy-xs-skill 把这篇论文整理成 10 页组会汇报提示词，含封面。深靛蓝白底，少量朱红。原文 ROC 曲线保真，其他图根据数据和研究设计安排。不要讲者备注。
+
+## 交付内容
+
+每页一个标题和一段可独立复制的提示词。可选原图与 AI 示意混用、全原图、全 AI 示意或据实重绘。需要保留科研原图时，图号、面板和放置要求写在文本块外，原始证据需随材料保留。示例和参考截图只用来学习排版，不作为研究证据。
+
+支持技能目录的工具请使用 [SKILL.md](SKILL.md) 和配套文件。其他 Agent 可直接使用[单文件提示词版](references/portable.md)，不需要再上传版式截图。查看[三种图源的提示词示例](references/prompt_template.md)。

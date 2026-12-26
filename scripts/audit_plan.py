@@ -79,6 +79,32 @@ def check_layouts(pages, design, report, *, strict=False):
     return unresolved
 
 
+# 只查看登记的构图。避免因正文出现“表现”“发表”等词，把论述页判成表格页。
+READING_HINTS = (
+    ("查表", r"矩阵|数据字典|字段表|对照表|表格|三线表|热[力]?图|按行再按列|查表|上图[到接]?下表|下接表|表头|逐行查"),
+    ("沿流程阅读", r"流程图|步骤链|流程框|阶段箭头|串联步骤|阶段推进|顺序箭头|路线图|链式流程"),
+    ("读并列卡片", r"等宽卡片|[两二三四五六2-6](?:张|个|列|块|栏)?卡片|平铺卡片|卡片阵列|等大卡片|并列卡片"),
+)
+
+
+def review_reading(pages, report):
+    """提示持续的阅读方式，不改变严格模式的通过条件。手写的 reading 也参与比较。"""
+    active = {}
+    for page, row in list(pages.items()) + [(None, {})]:
+        labels = {normalized(v) for v in parts(row.get("reading", ""))}
+        fields = [normalized(row.get(k, "")) for k in ("visual", "layout", "skeleton")]
+        for label, pattern in READING_HINTS:
+            if any(re.search(pattern, v) for v in fields):
+                labels.add(label)
+        for label in list(active):
+            if label not in labels:
+                run = active.pop(label)
+                if len(run) >= 3:
+                    report(f"连续页面可能都在「{label}」。请对照逐页提示词，核对是否反复解释同一内容或确需同位对读", run)
+        for label in sorted(labels):
+            active.setdefault(label, []).append(page)
+
+
 def visual_type(value):
     key = re.sub(r"[\s_–—-]+", "", normalized(value))
     for label, pattern in VISUAL_TYPES:
@@ -283,6 +309,8 @@ def audit(pages, design=False, *, strict=False):
             if visual == "柱形图":
                 bars.append(page)
     failures.update(check_layouts(pages, design, report, strict=strict))
+    if design:
+        review_reading(pages, report)
     for kind, registry in groups.items():
         for key, ids in registry.items():
             for page in ids[1:]:
@@ -306,7 +334,7 @@ def audit(pages, design=False, *, strict=False):
     if failures:
         print(f"配图或构图登记检查未通过，需修改第 {'、'.join(p for p in pages if p in failures)} 页。")
     else:
-        print("已核对计划登记。请查看全套实际缩略图，另核同版依据、证据和图型占比。")
+        print("已核对计划登记。请对照全套逐页提示词，另核同版依据、证据和图型占比。")
     return not failures
 
 
@@ -322,7 +350,7 @@ if __name__ == "__main__":
                         help="有图页须填 captions 及四段 layout。全稿复核相同或仅一项变化的构图。"
                         "可选 skeleton 记录不含主题和配色的主体骨架，layout_reason 记录有意同版的依据。"
                         "同时使用 --strict 时，无同版依据的构图重复或仅一项变化返回 1。"
-                        "同版理由不授权图片或图型复用。")
+                        "可选 reading 用 | 分隔实际读法。连续三页读法接近只提醒。同版理由不授权图片或图型复用。")
     parser.add_argument("--source-mode", choices=("original", "mixed", "ai"),
                         help="核对用户选择的图源模式，启用时需要 source 和 detail 两列")
     parser.add_argument("--variant-of", metavar="BASE.tsv",
